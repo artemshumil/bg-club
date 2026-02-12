@@ -1,7 +1,5 @@
 // Telegram Bot Service for sending notifications
-import dotenv from 'dotenv';
-
-dotenv.config();
+// Note: dotenv is already configured in sqlite.ts with correct path
 
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 

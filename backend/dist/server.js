@@ -1,12 +1,11 @@
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import { z } from 'zod';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import db, { initDatabase } from './sqlite.js';
 import * as telegram from './telegram.js';
-dotenv.config();
+// Note: dotenv is already configured in sqlite.ts with correct path to project root .env
 const app = express();
 app.use(cors());
 app.use(express.json());

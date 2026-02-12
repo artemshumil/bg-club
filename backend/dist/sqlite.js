@@ -2,8 +2,15 @@ import Database from 'better-sqlite3';
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
-dotenv.config();
-const databasePath = process.env.DATABASE_PATH || './data/app.db';
+import { fileURLToPath } from 'url';
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+// Load .env from project root (parent of backend/)
+dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+// Use absolute path for database to avoid confusion
+const databasePath = process.env.DATABASE_PATH
+    ? path.resolve(process.env.DATABASE_PATH)
+    : path.resolve(__dirname, '../data/app.db');
 // Ensure folder exists
 const dir = path.dirname(databasePath);
 if (!fs.existsSync(dir)) {
