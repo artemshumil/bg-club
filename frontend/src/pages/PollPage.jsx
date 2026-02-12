@@ -1,25 +1,45 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Box, Button, Card, CardContent, Chip, Divider, Stack, TextField, Typography, LinearProgress, Paper } from '@mui/material'
+import {
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  Divider,
+  Stack,
+  TextField,
+  Typography,
+  LinearProgress,
+} from '@mui/material'
 import { Poll as PollIcon, HowToVote, Add, CheckCircle } from '@mui/icons-material'
 import api from '../api/client.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useState } from 'react'
+import { PageHeader } from '../components/ui/PageHeader.jsx'
+import { EmptyState } from '../components/feedback/EmptyState.jsx'
+import { CardLoader } from '../components/feedback/CardLoader.jsx'
 
 export default function PollPage() {
   const { user } = useAuth()
   const qc = useQueryClient()
-  const { data: poll } = useQuery({ queryKey: ['poll-active'], queryFn: async () => (await api.get('/polls/active')).data })
+  const { data: poll, isLoading: isLoadingPoll, isError: isErrorPoll, refetch: refetchPoll } = useQuery({
+    queryKey: ['poll-active'],
+    queryFn: async () => (await api.get('/polls/active')).data,
+  })
   const [options, setOptions] = useState(['', ''])
 
   const createPoll = useMutation({
     mutationFn: async (payload) => (await api.post('/polls', payload)).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['poll-active'] }),
   })
+
   const vote = useMutation({
-    mutationFn: async ({ pollId, optionId }) => (await api.post(`/polls/${pollId}/vote`, { optionId })).data,
+    mutationFn: async ({ pollId, optionId }) =>
+      (await api.post(`/polls/${pollId}/vote`, { optionId })).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['poll-results', poll?.id] }),
   })
-  const { data: results } = useQuery({
+
+  const { data: results, isLoading: isLoadingResults } = useQuery({
     queryKey: ['poll-results', poll?.id],
     queryFn: async () => (await api.get(`/polls/${poll.id}/results`)).data,
     enabled: !!poll?.id,
@@ -29,7 +49,7 @@ export default function PollPage() {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
     const question = f.get('question')
-    const cleanOptions = options.map(o => o.trim()).filter(Boolean)
+    const cleanOptions = options.map((o) => o.trim()).filter(Boolean)
     if (cleanOptions.length >= 2) {
       createPoll.mutate({ question, options: cleanOptions })
       setOptions(['', ''])
@@ -45,12 +65,8 @@ export default function PollPage() {
       <Card>
         <CardContent>
           <Stack spacing={2}>
-            <Box className="page-header">
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <PollIcon color="primary" />
-                <Typography variant="h5">Голосование</Typography>
-              </Box>
-            </Box>
+            <PageHeader title="Голосование" icon={<PollIcon color="primary" />} />
+
             {user && (
               <Box component="form" onSubmit={handleCreate}>
                 <Stack spacing={2}>
@@ -59,7 +75,9 @@ export default function PollPage() {
                     <TextField
                       key={idx}
                       value={opt}
-                      onChange={(e) => setOptions(prev => prev.map((p, i) => i === idx ? e.target.value : p))}
+                      onChange={(e) =>
+                        setOptions((prev) => prev.map((p, i) => (i === idx ? e.target.value : p)))
+                      }
                       label={`Опция ${idx + 1}`}
                       fullWidth
                     />
@@ -68,7 +86,7 @@ export default function PollPage() {
                     type="button"
                     variant="outlined"
                     startIcon={<Add />}
-                    onClick={() => setOptions(prev => [...prev, ''])}
+                    onClick={() => setOptions((prev) => [...prev, ''])}
                     sx={{ alignSelf: 'flex-start' }}
                   >
                     Добавить опцию
@@ -84,7 +102,24 @@ export default function PollPage() {
       </Card>
 
       {/* Active poll */}
-      {poll ? (
+      {isLoadingPoll ? (
+        <CardLoader count={1} height={300} />
+      ) : isErrorPoll ? (
+        <Card>
+          <CardContent>
+            <EmptyState
+              icon={<PollIcon sx={{ fontSize: 64 }} />}
+              title="Ошибка загрузки опроса"
+              description="Не удалось загрузить активный опрос"
+              action={
+                <Button variant="contained" onClick={() => refetchPoll()}>
+                  Попробовать снова
+                </Button>
+              }
+            />
+          </CardContent>
+        </Card>
+      ) : poll ? (
         <Card>
           <CardContent>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
@@ -100,7 +135,7 @@ export default function PollPage() {
             {/* Voting options */}
             <Stack spacing={2} sx={{ mb: 3 }}>
               {poll.options.map((o) => {
-                const result = results?.find(r => r.option_id === o.id)
+                const result = results?.find((r) => r.option_id === o.id)
                 const votes = result?.votes || 0
                 const percentage = totalVotes > 0 ? (votes / totalVotes) * 100 : 0
 
@@ -134,7 +169,7 @@ export default function PollPage() {
                     )}
 
                     {/* Results */}
-                    {results && (
+                    {results && !isLoadingResults && (
                       <Stack direction="row" alignItems="center" spacing={2} sx={{ mt: 1 }}>
                         <LinearProgress
                           variant="determinate"
@@ -152,7 +187,7 @@ export default function PollPage() {
             </Stack>
 
             {/* Total votes */}
-            {results && (
+            {results && !isLoadingResults && (
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2 }}>
                 <CheckCircle color="success" fontSize="small" />
                 <Typography variant="body2" color="text.secondary">
@@ -164,16 +199,22 @@ export default function PollPage() {
         </Card>
       ) : (
         <Card>
-          <CardContent sx={{ textAlign: 'center', py: 4 }}>
-            <PollIcon sx={{ fontSize: 64, color: 'text.disabled', mb: 2 }} />
-            <Typography variant="h6" color="text.secondary">
-              Активного голосования нет
-            </Typography>
+          <CardContent>
+            <EmptyState
+              icon={<PollIcon sx={{ fontSize: 64 }} />}
+              title="Активного голосования нет"
+              description="Будьте первым - создайте опрос!"
+              action={
+                user && (
+                  <Button variant="contained" startIcon={<HowToVote />} onClick={() => window.scrollTo(0, 0)}>
+                    Создать опрос
+                  </Button>
+                )
+              }
+            />
           </CardContent>
         </Card>
       )}
     </Stack>
   )
 }
-
-

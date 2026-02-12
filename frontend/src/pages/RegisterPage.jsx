@@ -1,23 +1,41 @@
-import { useState } from 'react';
-import { Box, Button, Stack, TextField, Typography, Alert, AlertTitle } from '@mui/material'
+import { useState } from 'react'
+import { Box, Stack, Typography, Alert, AlertTitle } from '@mui/material'
 import { useNavigate } from 'react-router-dom'
 import api from '../api/client.js'
+import Form from '../components/forms/Form.jsx'
+import { FormTextField } from '../components/forms/FormTextField.jsx'
+import { PasswordField } from '../components/forms/PasswordField.jsx'
+import { SubmitButton } from '../components/forms/SubmitButton.jsx'
+import { z } from 'zod'
+
+const registerSchema = z
+  .object({
+    name: z.string().min(1, 'Имя обязательно').min(2, 'Имя должно содержать минимум 2 символа'),
+    email: z.string().min(1, 'Email обязателен').email('Некорректный email'),
+    password: z.string().min(6, 'Пароль должен содержать минимум 6 символов'),
+  })
+  .refine((data) => !data.email || data.email.includes('@'), {
+    message: 'Некорректный email',
+    path: ['email'],
+  })
 
 export default function RegisterPage() {
   const navigate = useNavigate()
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    const f = new FormData(e.currentTarget)
+  const handleSubmit = async (data) => {
     setError('')
+    setIsSubmitting(true)
+
     try {
       const res = await api.post('/auth/register', {
-        name: f.get('name'),
-        email: f.get('email'),
-        password: f.get('password')
+        name: data.name,
+        email: data.email,
+        password: data.password,
       })
+
       // Check if user status is pending (default for new users)
       if (res.data.user.status === 'pending') {
         setSuccess(true)
@@ -32,31 +50,69 @@ export default function RegisterPage() {
       }
     } catch (err) {
       setError(err.response?.data?.error || 'Ошибка регистрации. Попробуйте снова.')
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
+  if (success) {
+    return (
+      <Box sx={{ maxWidth: 400 }}>
+        <Alert severity="success">
+          <AlertTitle>Регистрация успешна!</AlertTitle>
+          Ваша заявка отправлена на рассмотрение администратору. Вы сможете войти после подтверждения
+          регистрации. Перенаправление на страницу входа...
+        </Alert>
+      </Box>
+    )
+  }
+
   return (
-    <Box component="form" onSubmit={handleSubmit} sx={{ maxWidth: 400 }}>
-      <Stack spacing={2}>
+    <Box sx={{ maxWidth: 400 }}>
+      <Stack spacing={3}>
         <Typography variant="h5">Регистрация</Typography>
+
         {error && (
           <Alert severity="error" onClose={() => setError('')}>
             {error}
           </Alert>
         )}
-        {success && (
-          <Alert severity="success">
-            <AlertTitle>Регистрация успешна!</AlertTitle>
-            Ваша заявка отправлена на рассмотрение администратору. Вы сможете войти после подтверждения регистрации.
-          </Alert>
-        )}
-        <TextField name="name" label="Имя" required fullWidth disabled={success} />
-        <TextField name="email" label="Email" type="email" required fullWidth disabled={success} />
-        <TextField name="password" label="Пароль" type="password" required helperText="Минимум 6 символов" fullWidth disabled={success} />
-        <Button type="submit" variant="contained" fullWidth disabled={success}>Создать аккаунт</Button>
+
+        <Form schema={registerSchema} onSubmit={handleSubmit}>
+          <Stack spacing={2}>
+            <FormTextField
+              name="name"
+              label="Имя"
+              required
+              fullWidth
+              autoComplete="name"
+              disabled={isSubmitting}
+            />
+
+            <FormTextField
+              name="email"
+              label="Email"
+              type="email"
+              required
+              fullWidth
+              autoComplete="email"
+              disabled={isSubmitting}
+            />
+
+            <PasswordField
+              name="password"
+              label="Пароль"
+              required
+              helperText="Минимум 6 символов"
+              fullWidth
+              autoComplete="new-password"
+              disabled={isSubmitting}
+            />
+
+            <SubmitButton loading={isSubmitting}>Создать аккаунт</SubmitButton>
+          </Stack>
+        </Form>
       </Stack>
     </Box>
   )
 }
-
-

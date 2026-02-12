@@ -27,6 +27,8 @@ import AdminPage from './pages/AdminPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
 import { useAuth } from './context/AuthContext.jsx'
 import { useTheme } from './context/ThemeContext.jsx'
+import { ErrorBoundary } from './components/error-handling/ErrorBoundary.jsx'
+import { QueryErrorBoundary } from './components/error-handling/QueryErrorBoundary.jsx'
 
 function NavigationButton({ to, icon: Icon, children }) {
   const location = useLocation()
@@ -198,18 +200,22 @@ function App() {
       {/* Main content */}
       <Box sx={{ flexGrow: 1 }}>
         <Container maxWidth="lg" sx={{ py: 4, px: { xs: 2, sm: 3 } }}>
-          <Routes>
-            <Route path="/" element={<AnnouncementsPage />} />
-            <Route path="/events" element={<EventsPage />} />
-            <Route path="/calendar" element={<CalendarPage />} />
-            <Route path="/poll" element={<PollPage />} />
-            <Route path="/tables" element={<TablesPage />} />
-            <Route path="/presence" element={<PresencePage />} />
-            <Route path="/admin" element={user?.role === 'admin' || user?.role === 'moderator' ? <AdminPage /> : <Navigate to="/" />} />
-            <Route path="/login" element={!user ? <LoginPage /> : <Navigate to="/" />} />
-            <Route path="/register" element={!user ? <RegisterPage /> : <Navigate to="/" />} />
-            <Route path="/profile" element={user ? <ProfilePage /> : <Navigate to="/login" />} />
-          </Routes>
+          <ErrorBoundary>
+            <QueryErrorBoundary>
+              <Routes>
+                <Route path="/" element={<AnnouncementsPage />} />
+                <Route path="/events" element={<EventsPage />} />
+                <Route path="/calendar" element={<CalendarPage />} />
+                <Route path="/poll" element={<PollPage />} />
+                <Route path="/tables" element={<TablesPage />} />
+                <Route path="/presence" element={<PresencePage />} />
+                <Route path="/admin" element={user?.role === 'admin' || user?.role === 'moderator' ? <AdminPage /> : <Navigate to="/" />} />
+                <Route path="/login" element={!user ? <LoginPage /> : <Navigate to="/" />} />
+                <Route path="/register" element={!user ? <RegisterPage /> : <Navigate to="/" />} />
+                <Route path="/profile" element={user ? <ProfilePage /> : <Navigate to="/login" />} />
+              </Routes>
+            </QueryErrorBoundary>
+          </ErrorBoundary>
         </Container>
       </Box>
     </Box>

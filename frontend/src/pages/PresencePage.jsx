@@ -1,22 +1,79 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Avatar, Box, Button, Card, CardContent, Chip, Divider, Stack, Typography, Paper } from '@mui/material'
+import {
+  Avatar,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  Divider,
+  Stack,
+  Typography,
+  Paper,
+} from '@mui/material'
 import { Groups, Login, Logout, AccessTimeFilled } from '@mui/icons-material'
 import api from '../api/client.js'
 import { useAuth } from '../context/AuthContext.jsx'
+import { PageHeader } from '../components/ui/PageHeader.jsx'
+import { EmptyState } from '../components/feedback/EmptyState.jsx'
+import { CardLoader } from '../components/feedback/CardLoader.jsx'
 
 export default function PresencePage() {
   const { user } = useAuth()
   const qc = useQueryClient()
-  const { data } = useQuery({ queryKey: ['presence'], queryFn: async () => (await api.get('/presence')).data })
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['presence'],
+    queryFn: async () => (await api.get('/presence')).data,
+  })
 
   const checkin = useMutation({
     mutationFn: async () => (await api.post('/presence/checkin')).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['presence'] }),
   })
+
   const checkout = useMutation({
     mutationFn: async () => (await api.post('/presence/checkout')).data,
     onSuccess: () => qc.invalidateQueries({ queryKey: ['presence'] }),
   })
+
+  if (isLoading) {
+    return (
+      <Stack spacing={3}>
+        <Card>
+          <CardContent>
+            <PageHeader title="Кто в клубе" icon={<Groups color="primary" />} />
+          </CardContent>
+        </Card>
+        <CardLoader count={3} height={100} />
+      </Stack>
+    )
+  }
+
+  if (isError) {
+    return (
+      <Stack spacing={3}>
+        <Card>
+          <CardContent>
+            <PageHeader title="Кто в клубе" icon={<Groups color="primary" />} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent>
+            <EmptyState
+              icon={<Groups sx={{ fontSize: 64 }} />}
+              title="Ошибка загрузки"
+              description={error?.message || 'Не удалось загрузить список присутствующих'}
+              action={
+                <Button variant="contained" onClick={() => refetch()}>
+                  Попробовать снова
+                </Button>
+              }
+            />
+          </CardContent>
+        </Card>
+      </Stack>
+    )
+  }
 
   return (
     <Stack spacing={3}>
@@ -24,19 +81,19 @@ export default function PresencePage() {
       <Card>
         <CardContent>
           <Stack spacing={2}>
-            <Box className="page-header">
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Groups color="primary" />
-                <Typography variant="h5">Кто в клубе</Typography>
-              </Box>
-              {user && (
-                <Chip
-                  label={`${data?.length || 0} человек`}
-                  color="primary"
-                  sx={{ fontWeight: 600, px: 1, py: 0.5 }}
-                />
-              )}
-            </Box>
+            <PageHeader
+              title="Кто в клубе"
+              icon={<Groups color="primary" />}
+              meta={
+                user && (
+                  <Chip
+                    label={`${data?.length || 0} человек`}
+                    color="primary"
+                    sx={{ fontWeight: 600, px: 1, py: 0.5 }}
+                  />
+                )
+              }
+            />
 
             {user && (
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
@@ -85,15 +142,16 @@ export default function PresencePage() {
                     bgcolor: 'background.paper',
                   }}
                 >
-                  <Avatar sx={{ bgcolor: 'success.main' }}>
-                    {p.name.charAt(0).toUpperCase()}
-                  </Avatar>
+                  <Avatar sx={{ bgcolor: 'success.main' }}>{p.name.charAt(0).toUpperCase()}</Avatar>
                   <Box sx={{ flex: 1 }}>
                     <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
                       {p.name}
                     </Typography>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.25 }}>
-                      <AccessTimeFilled fontSize="small" sx={{ fontSize: 12, color: 'text.secondary' }} />
+                      <AccessTimeFilled
+                        fontSize="small"
+                        sx={{ fontSize: 12, color: 'text.secondary' }}
+                      />
                       <Typography variant="caption" color="text.secondary">
                         {new Date(p.checked_in_at).toLocaleTimeString('ru-RU', {
                           hour: '2-digit',
@@ -102,35 +160,19 @@ export default function PresencePage() {
                       </Typography>
                     </Box>
                   </Box>
-                  <Chip
-                    label="Онлайн"
-                    size="small"
-                    color="success"
-                    sx={{ borderRadius: 1 }}
-                  />
+                  <Chip label="Онлайн" size="small" color="success" sx={{ borderRadius: 1 }} />
                 </Paper>
               ))}
             </Box>
           ) : (
-            <Box
-              sx={{
-                textAlign: 'center',
-                py: 6,
-              }}
-            >
-              <Groups sx={{ fontSize: 64, color: 'text.disabled', mb: 2 }} />
-              <Typography variant="h6" color="text.secondary">
-                Пока никого нет в клубе
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                Будь первым! Сделай чекин
-              </Typography>
-            </Box>
+            <EmptyState
+              icon={<Groups sx={{ fontSize: 64 }} />}
+              title="Пока никого нет в клубе"
+              description="Будь первым! Сделай чекин"
+            />
           )}
         </CardContent>
       </Card>
     </Stack>
   )
 }
-
-
