@@ -1,0 +1,179 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Box, Button, Card, CardContent, Chip, Divider, Stack, TextField, Typography, LinearProgress, Paper } from '@mui/material'
+import { Poll as PollIcon, HowToVote, Add, CheckCircle } from '@mui/icons-material'
+import api from '../api/client.js'
+import { useAuth } from '../context/AuthContext.jsx'
+import { useState } from 'react'
+
+export default function PollPage() {
+  const { user } = useAuth()
+  const qc = useQueryClient()
+  const { data: poll } = useQuery({ queryKey: ['poll-active'], queryFn: async () => (await api.get('/polls/active')).data })
+  const [options, setOptions] = useState(['', ''])
+
+  const createPoll = useMutation({
+    mutationFn: async (payload) => (await api.post('/polls', payload)).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['poll-active'] }),
+  })
+  const vote = useMutation({
+    mutationFn: async ({ pollId, optionId }) => (await api.post(`/polls/${pollId}/vote`, { optionId })).data,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['poll-results', poll?.id] }),
+  })
+  const { data: results } = useQuery({
+    queryKey: ['poll-results', poll?.id],
+    queryFn: async () => (await api.get(`/polls/${poll.id}/results`)).data,
+    enabled: !!poll?.id,
+  })
+
+  const handleCreate = (e) => {
+    e.preventDefault()
+    const f = new FormData(e.currentTarget)
+    const question = f.get('question')
+    const cleanOptions = options.map(o => o.trim()).filter(Boolean)
+    if (cleanOptions.length >= 2) {
+      createPoll.mutate({ question, options: cleanOptions })
+      setOptions(['', ''])
+      e.currentTarget.reset()
+    }
+  }
+
+  const totalVotes = results?.reduce((sum, r) => sum + r.votes, 0) || 0
+
+  return (
+    <Stack spacing={3}>
+      {/* Header with create form */}
+      <Card>
+        <CardContent>
+          <Stack spacing={2}>
+            <Box className="page-header">
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <PollIcon color="primary" />
+                <Typography variant="h5">Голосование</Typography>
+              </Box>
+            </Box>
+            {user && (
+              <Box component="form" onSubmit={handleCreate}>
+                <Stack spacing={2}>
+                  <TextField name="question" label="Вопрос" required fullWidth />
+                  {options.map((opt, idx) => (
+                    <TextField
+                      key={idx}
+                      value={opt}
+                      onChange={(e) => setOptions(prev => prev.map((p, i) => i === idx ? e.target.value : p))}
+                      label={`Опция ${idx + 1}`}
+                      fullWidth
+                    />
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    startIcon={<Add />}
+                    onClick={() => setOptions(prev => [...prev, ''])}
+                    sx={{ alignSelf: 'flex-start' }}
+                  >
+                    Добавить опцию
+                  </Button>
+                  <Button type="submit" variant="contained" startIcon={<HowToVote />}>
+                    Создать опрос
+                  </Button>
+                </Stack>
+              </Box>
+            )}
+          </Stack>
+        </CardContent>
+      </Card>
+
+      {/* Active poll */}
+      {poll ? (
+        <Card>
+          <CardContent>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+              <HowToVote color="primary" />
+              <Typography variant="h6" sx={{ fontWeight: 700 }}>
+                {poll.question}
+              </Typography>
+              <Chip label="Активный" color="success" size="small" />
+            </Box>
+
+            <Divider sx={{ my: 2 }} />
+
+            {/* Voting options */}
+            <Stack spacing={2} sx={{ mb: 3 }}>
+              {poll.options.map((o) => {
+                const result = results?.find(r => r.option_id === o.id)
+                const votes = result?.votes || 0
+                const percentage = totalVotes > 0 ? (votes / totalVotes) * 100 : 0
+
+                return (
+                  <Box key={o.id}>
+                    {user ? (
+                      <Button
+                        fullWidth
+                        variant="outlined"
+                        onClick={() => vote.mutate({ pollId: poll.id, optionId: o.id })}
+                        sx={{
+                          justifyContent: 'flex-start',
+                          textTransform: 'none',
+                          py: 1.5,
+                          borderRadius: 2,
+                        }}
+                      >
+                        {o.text}
+                      </Button>
+                    ) : (
+                      <Box
+                        sx={{
+                          p: 1.5,
+                          borderRadius: 2,
+                          border: 1,
+                          borderColor: 'divider',
+                        }}
+                      >
+                        <Typography>{o.text}</Typography>
+                      </Box>
+                    )}
+
+                    {/* Results */}
+                    {results && (
+                      <Stack direction="row" alignItems="center" spacing={2} sx={{ mt: 1 }}>
+                        <LinearProgress
+                          variant="determinate"
+                          value={percentage}
+                          sx={{ flex: 1, height: 8, borderRadius: 999 }}
+                        />
+                        <Typography variant="body2" sx={{ minWidth: 60, textAlign: 'right' }}>
+                          {votes} ({Math.round(percentage)}%)
+                        </Typography>
+                      </Stack>
+                    )}
+                  </Box>
+                )
+              })}
+            </Stack>
+
+            {/* Total votes */}
+            {results && (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 2 }}>
+                <CheckCircle color="success" fontSize="small" />
+                <Typography variant="body2" color="text.secondary">
+                  Всего голосов: {totalVotes}
+                </Typography>
+              </Box>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardContent sx={{ textAlign: 'center', py: 4 }}>
+            <PollIcon sx={{ fontSize: 64, color: 'text.disabled', mb: 2 }} />
+            <Typography variant="h6" color="text.secondary">
+              Активного голосования нет
+            </Typography>
+          </CardContent>
+        </Card>
+      )}
+    </Stack>
+  )
+}
+
+
