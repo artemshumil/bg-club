@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Box, Stack, Typography, Alert, AlertTitle } from '@mui/material'
 import { useNavigate } from 'react-router-dom'
 import api from '../api/client.js'
@@ -21,6 +21,10 @@ const registerSchema = z
 
 export default function RegisterPage() {
   const navigate = useNavigate()
+
+  useEffect(() => {
+    document.title = 'Регистрация - Roll&Move'
+  }, [])
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)

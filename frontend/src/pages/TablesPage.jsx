@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import {
   Box,
   Button,
@@ -20,6 +21,10 @@ import { EmptyState } from '../components/feedback/EmptyState.jsx'
 
 export default function TablesPage() {
   const { user } = useAuth()
+
+  useEffect(() => {
+    document.title = 'Столы - Roll&Move'
+  }, [])
   const qc = useQueryClient()
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['tables'],

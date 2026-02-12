@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Box, Paper, Tabs, Tab, Typography } from '@mui/material';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -8,6 +8,10 @@ import AdminRegistrationsTab from './admin/AdminRegistrationsTab.jsx';
 
 export default function AdminPage() {
   const { user } = useAuth();
+
+  useEffect(() => {
+    document.title = 'Панель администратора - Roll&Move'
+  }, []);
   const [tab, setTab] = useState(0);
 
   if (!user || (user.role !== 'admin' && user.role !== 'moderator')) {

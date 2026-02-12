@@ -1,10 +1,14 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Avatar, Box, Stack, TextField, Button, Typography, Alert, Divider, Paper, Grid, Card, CardContent, Chip, FormControlLabel, Switch, FormGroup } from '@mui/material';
 import { Person, Email, Badge, Phone, LocationOn, Telegram, Lock, Save, CheckCircle, Notifications, Sms } from '@mui/icons-material';
 import { useAuth } from '../context/AuthContext.jsx';
 
 export default function ProfilePage() {
   const { user, updateProfile, changePassword, updateNotificationSettings, testNotification } = useAuth();
+
+  useEffect(() => {
+    document.title = 'Профиль - Roll&Move'
+  }, []);
   const [profileMessage, setProfileMessage] = useState({ type: '', text: '' });
   const [passwordMessage, setPasswordMessage] = useState({ type: '', text: '' });
   const [notifMessage, setNotifMessage] = useState({ type: '', text: '' });

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import {
   Avatar,
   Box,
@@ -21,6 +22,10 @@ import { EmptyState } from '../components/feedback/EmptyState.jsx'
 
 export default function EventsPage() {
   const { user } = useAuth()
+
+  useEffect(() => {
+    document.title = 'События - Roll&Move'
+  }, [])
   const qc = useQueryClient()
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['events'],

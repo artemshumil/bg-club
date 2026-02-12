@@ -14,7 +14,7 @@ import {
   CalendarToday,
 } from '@mui/icons-material'
 import { Route, Routes, Link as RouterLink, Navigate, useLocation } from 'react-router-dom'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import AnnouncementsPage from './pages/AnnouncementsPage.jsx'
 import EventsPage from './pages/EventsPage.jsx'
 import PollPage from './pages/PollPage.jsx'
@@ -60,6 +60,10 @@ function App() {
   const { mode, toggleTheme, isDark } = useTheme()
   const [anchorEl, setAnchorEl] = useState(null)
 
+  useEffect(() => {
+    document.title = 'Roll&Move - Клуб настольных игр'
+  }, [])
+
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <AppBar position="static" elevation={0}>
@@ -90,7 +94,7 @@ function App() {
                 }}
               >
                 <Typography variant="h6" sx={{ color: 'white', fontWeight: 700 }}>
-                  BG
+                  R
                 </Typography>
               </Box>
               <Typography
@@ -102,7 +106,7 @@ function App() {
                   WebkitTextFillColor: 'transparent',
                 }}
               >
-                Club
+                Roll&Move
               </Typography>
             </Box>
 

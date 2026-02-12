@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import {
   Avatar,
   Box,
@@ -20,6 +21,10 @@ import { CardLoader } from '../components/feedback/CardLoader.jsx'
 
 export default function PresencePage() {
   const { user } = useAuth()
+
+  useEffect(() => {
+    document.title = 'Кто в клубе - Roll&Move'
+  }, [])
   const qc = useQueryClient()
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['presence'],

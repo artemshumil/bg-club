@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { Box, Stack, Typography, Alert } from '@mui/material'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -15,6 +15,10 @@ const loginSchema = z.object({
 
 export default function LoginPage() {
   const { login } = useAuth()
+
+  useEffect(() => {
+    document.title = 'Вход - Roll&Move'
+  }, [])
   const navigate = useNavigate()
   const [error, setError] = useState('')
   const [pendingInfo, setPendingInfo] = useState(null)

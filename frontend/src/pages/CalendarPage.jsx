@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
@@ -13,6 +13,10 @@ import { useTheme } from '@mui/material/styles';
 
 export default function CalendarPage() {
   const theme = useTheme();
+
+  useEffect(() => {
+    document.title = 'Календарь - Roll&Move'
+  }, []);
   const [viewType, setViewType] = useState('dayGridMonth');
 
   const { data: events = [] } = useQuery({
