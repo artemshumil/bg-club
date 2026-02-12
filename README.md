@@ -149,6 +149,38 @@ DATABASE_PATH=./backend/data/app.db
 TELEGRAM_BOT_TOKEN=your_telegram_bot_token  # Опционально
 ```
 
+#### Настройка Telegram уведомлений
+
+Для получения уведомлений через Telegram:
+
+1. **Создайте бота** через [@BotFather](https://t.me/botfather):
+   ```
+   /newbot
+   BG Club Bot
+   ```
+
+2. **Получите токен** бота от BotFather и добавьте в `.env`:
+   ```env
+   TELEGRAM_BOT_TOKEN=123456789:ABCdefGHIjklMNOpqrsTUVwxyz
+   ```
+
+3. **Узнайте свой Chat ID**:
+   - Отправьте сообщение вашему боту
+   - Перейдите на `https://api.telegram.org/bot<TOKEN>/getUpdates`
+   - Найдите `chat.id` в ответе
+
+4. **Привяжите Telegram** к аккаунту:
+   - Войдите в приложение
+   - Перейдите в профиль
+   - Введите username и Telegram Chat ID
+
+После привязки вы будете получать уведомления о:
+- Новых событиях
+- Напоминаниях о событиях
+- Новых опросах
+- Регистрации на события
+- Новых объявлениях
+
 ## Frontend
 
 ### Разработка
