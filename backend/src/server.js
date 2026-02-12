@@ -20,7 +20,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret_change_me';
 initDatabase();
 
 function generateToken(user) {
-  return jwt.sign({ id: user.id, name: user.name, email: user.email, role: user.role || 'member' }, JWT_SECRET, { expiresIn: '7d' });
+  return jwt.sign({ id: user.id, name: user.name, email: user.email, role: user.role || 'member', status: user.status || 'active' }, JWT_SECRET, { expiresIn: '7d' });
 }
 
 function authMiddleware(req, res, next) {
@@ -29,7 +29,12 @@ function authMiddleware(req, res, next) {
   if (!token) return res.status(401).json({ error: 'Unauthorized' });
   try {
     const payload = jwt.verify(token, JWT_SECRET);
-    req.user = payload;
+    // Check user status from database
+    const user = db.prepare('SELECT id, name, email, role, status FROM users WHERE id = ?').get(payload.id);
+    if (!user) return res.status(401).json({ error: 'User not found' });
+    if (user.status === 'pending') return res.status(403).json({ error: 'Registration pending approval', status: 'pending' });
+    if (user.status === 'rejected') return res.status(403).json({ error: 'Registration rejected', status: 'rejected' });
+    req.user = user;
     next();
   } catch (e) {
     return res.status(401).json({ error: 'Invalid token' });
@@ -59,19 +64,21 @@ app.post('/api/auth/register', (req, res) => {
 
   // Check admin secret code for admin role
   let role = 'member';
+  let status = 'pending';
   const ADMIN_SECRET = process.env.ADMIN_SECRET || 'bg-admin-2024';
   if (adminCode === ADMIN_SECRET) {
     const existingAdmin = db.prepare("SELECT 1 FROM users WHERE role = 'admin'").get();
     if (!existingAdmin) {
       role = 'admin';
+      status = 'active';
     } else {
       return res.status(400).json({ error: 'Admin already exists' });
     }
   }
 
   const passwordHash = bcrypt.hashSync(password, 10);
-  const info = db.prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)').run(name, email, passwordHash, role);
-  const user = db.prepare('SELECT id, name, email, role FROM users WHERE id = ?').get(info.lastInsertRowid);
+  const info = db.prepare('INSERT INTO users (name, email, password_hash, role, status) VALUES (?, ?, ?, ?, ?)').run(name, email, passwordHash, role, status);
+  const user = db.prepare('SELECT id, name, email, role, status FROM users WHERE id = ?').get(info.lastInsertRowid);
   const token = generateToken(user);
   res.json({ user, token });
 });
@@ -82,16 +89,18 @@ app.post('/api/auth/login', (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
   const { email, password } = parsed.data;
 
-  const user = db.prepare('SELECT id, name, email, password_hash FROM users WHERE email = ?').get(email);
+  const user = db.prepare('SELECT id, name, email, password_hash, role, status FROM users WHERE email = ?').get(email);
   if (!user) return res.status(401).json({ error: 'Invalid credentials' });
   const ok = bcrypt.compareSync(password, user.password_hash);
   if (!ok) return res.status(401).json({ error: 'Invalid credentials' });
+  if (user.status === 'pending') return res.status(403).json({ error: 'Registration pending approval', status: 'pending' });
+  if (user.status === 'rejected') return res.status(403).json({ error: 'Registration rejected', status: 'rejected' });
   const token = generateToken(user);
-  res.json({ user: { id: user.id, name: user.name, email: user.email }, token });
+  res.json({ user: { id: user.id, name: user.name, email: user.email, role: user.role, status: user.status }, token });
 });
 
 app.get('/api/auth/me', authMiddleware, (req, res) => {
-  const user = db.prepare('SELECT id, name, email, role, bio, phone, city, district, telegram, telegram_chat_id FROM users WHERE id = ?').get(req.user.id);
+  const user = db.prepare('SELECT id, name, email, role, status, bio, phone, city, district, telegram, telegram_chat_id FROM users WHERE id = ?').get(req.user.id);
 
   // Get notification preferences
   let notifPrefs = db.prepare('SELECT events, polls, announcements, reminders FROM notification_preferences WHERE user_id = ?').get(req.user.id);
@@ -545,6 +554,32 @@ app.post('/api/admin/polls/:id/close', authMiddleware, requireRole(['admin', 'mo
   const id = Number(req.params.id);
   db.prepare('UPDATE polls SET is_active = 0 WHERE id = ?').run(id);
   res.json({ success: true });
+});
+
+// === REGISTRATION MANAGEMENT ===
+
+// Get pending registrations (admin/moderator)
+app.get('/api/admin/registrations', authMiddleware, requireRole(['admin', 'moderator']), (req, res) => {
+  const registrations = db.prepare('SELECT id, name, email, role, status, created_at FROM users WHERE status = ? ORDER BY created_at DESC').all('pending');
+  res.json(registrations);
+});
+
+// Approve registration (admin/moderator)
+app.post('/api/admin/registrations/:id/approve', authMiddleware, requireRole(['admin', 'moderator']), (req, res) => {
+  const id = Number(req.params.id);
+  const info = db.prepare('UPDATE users SET status = ? WHERE id = ?').run('active', id);
+  if (info.changes === 0) return res.status(404).json({ error: 'User not found' });
+  const user = db.prepare('SELECT id, name, email, role, status FROM users WHERE id = ?').get(id);
+  res.json({ user });
+});
+
+// Reject registration (admin/moderator)
+app.post('/api/admin/registrations/:id/reject', authMiddleware, requireRole(['admin', 'moderator']), (req, res) => {
+  const id = Number(req.params.id);
+  const info = db.prepare('UPDATE users SET status = ? WHERE id = ?').run('rejected', id);
+  if (info.changes === 0) return res.status(404).json({ error: 'User not found' });
+  const user = db.prepare('SELECT id, name, email, role, status FROM users WHERE id = ?').get(id);
+  res.json({ user });
 });
 
 app.listen(PORT, () => {

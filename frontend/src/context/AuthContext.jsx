@@ -28,7 +28,8 @@ export function AuthProvider({ children }) {
         setUser(res.data.user);
       } catch (error) {
         const errorMsg = error.response?.data?.error || 'Ошибка входа. Проверьте email и пароль.';
-        throw new Error(errorMsg);
+        const status = error.response?.data?.status;
+        throw new Error(errorMsg, { cause: status });
       }
     },
     register: async (name, email, password) => {

@@ -1,19 +1,35 @@
 import { useState } from 'react';
-import { Box, Button, Stack, TextField, Typography, Alert } from '@mui/material'
+import { Box, Button, Stack, TextField, Typography, Alert, AlertTitle } from '@mui/material'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext.jsx'
+import api from '../api/client.js'
 
 export default function RegisterPage() {
-  const { register } = useAuth()
   const navigate = useNavigate()
   const [error, setError] = useState('')
+  const [success, setSuccess] = useState(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
+    setError('')
     try {
-      await register(f.get('name'), f.get('email'), f.get('password'))
-      navigate('/')
+      const res = await api.post('/auth/register', {
+        name: f.get('name'),
+        email: f.get('email'),
+        password: f.get('password')
+      })
+      // Check if user status is pending (default for new users)
+      if (res.data.user.status === 'pending') {
+        setSuccess(true)
+        // Redirect to login after 4 seconds
+        setTimeout(() => {
+          navigate('/login')
+        }, 4000)
+      } else {
+        // Admin or auto-approved user - log them in
+        localStorage.setItem('token', res.data.token)
+        navigate('/')
+      }
     } catch (err) {
       setError(err.response?.data?.error || 'Ошибка регистрации. Попробуйте снова.')
     }
@@ -28,10 +44,16 @@ export default function RegisterPage() {
             {error}
           </Alert>
         )}
-        <TextField name="name" label="Имя" required fullWidth />
-        <TextField name="email" label="Email" type="email" required fullWidth />
-        <TextField name="password" label="Пароль" type="password" required helperText="Минимум 6 символов" fullWidth />
-        <Button type="submit" variant="contained" fullWidth>Создать аккаунт</Button>
+        {success && (
+          <Alert severity="success">
+            <AlertTitle>Регистрация успешна!</AlertTitle>
+            Ваша заявка отправлена на рассмотрение администратору. Вы сможете войти после подтверждения регистрации.
+          </Alert>
+        )}
+        <TextField name="name" label="Имя" required fullWidth disabled={success} />
+        <TextField name="email" label="Email" type="email" required fullWidth disabled={success} />
+        <TextField name="password" label="Пароль" type="password" required helperText="Минимум 6 символов" fullWidth disabled={success} />
+        <Button type="submit" variant="contained" fullWidth disabled={success}>Создать аккаунт</Button>
       </Stack>
     </Box>
   )

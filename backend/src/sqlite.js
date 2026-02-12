@@ -22,17 +22,33 @@ export function initDatabase() {
     email TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
     role TEXT DEFAULT 'member',
+    status TEXT DEFAULT 'active',
     bio TEXT,
     phone TEXT,
     city TEXT,
     district TEXT,
     telegram TEXT,
-    telegram_chat_id TEXT
+    telegram_chat_id TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   )}`).run();
 
   // Migration: add role column if it doesn't exist (for existing databases)
   try {
     db.prepare(`ALTER TABLE users ADD COLUMN role TEXT DEFAULT 'member'`).run();
+  } catch (e) {
+    // Column already exists, ignore error
+  }
+
+  // Migration: add status column if it doesn't exist (for existing databases)
+  try {
+    db.prepare(`ALTER TABLE users ADD COLUMN status TEXT DEFAULT 'active'`).run();
+  } catch (e) {
+    // Column already exists, ignore error
+  }
+
+  // Migration: add created_at column if it doesn't exist (for existing databases)
+  try {
+    db.prepare(`ALTER TABLE users ADD COLUMN created_at DATETIME DEFAULT CURRENT_TIMESTAMP`).run();
   } catch (e) {
     // Column already exists, ignore error
   }

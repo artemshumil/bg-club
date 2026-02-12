@@ -7,15 +7,26 @@ export default function LoginPage() {
   const { login } = useAuth()
   const navigate = useNavigate()
   const [error, setError] = useState('')
+  const [pendingInfo, setPendingInfo] = useState(null)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
+    setError('')
+    setPendingInfo(null)
     try {
       await login(f.get('email'), f.get('password'))
       navigate('/')
     } catch (err) {
-      setError(err.response?.data?.error || 'Ошибка входа. Проверьте email и пароль.')
+      const errorMsg = err.response?.data?.error || 'Ошибка входа. Проверьте email и пароль.'
+      const status = err.response?.data?.status
+      if (status === 'pending') {
+        setPendingInfo(errorMsg)
+      } else if (status === 'rejected') {
+        setError(errorMsg + ' Ваша регистрация была отклонена администратором.')
+      } else {
+        setError(errorMsg)
+      }
     }
   }
 
@@ -26,6 +37,11 @@ export default function LoginPage() {
         {error && (
           <Alert severity="error" onClose={() => setError('')}>
             {error}
+          </Alert>
+        )}
+        {pendingInfo && (
+          <Alert severity="warning" onClose={() => setPendingInfo(null)}>
+            {pendingInfo}. Ожидайте подтверждения регистрации администратором.
           </Alert>
         )}
         <TextField name="email" label="Email" type="email" required fullWidth />
