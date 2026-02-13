@@ -372,12 +372,12 @@ app.delete('/api/announcements/:id', authMiddleware, (req: Request, res: Respons
 });
 
 // Events and registrations
-app.get('/api/events', (_req: Request, res: Response) => {
+app.get('/api/events', (req: Request, res: Response) => {
   const events = db
     .prepare(`SELECT id, title, description, date, max_attendees FROM events ORDER BY date DESC`)
     .all();
 
-  const eventIds = events.map((e) => (e as { id: number }).id);
+  const eventIds = events.map(e => (e as { id: number }).id);
   const counts = db
     .prepare(
       `SELECT event_id, COUNT(*) as count FROM event_registrations WHERE event_id IN (${eventIds.map(() => '?').join(',') || 'NULL'}) GROUP BY event_id`
@@ -386,9 +386,36 @@ app.get('/api/events', (_req: Request, res: Response) => {
 
   const map = new Map(counts.map((c) => [c.event_id, c.count]));
 
+  // Get user registrations if authenticated
+  let userRegistrations: number[] = [];
+  const authHeader = req.headers.authorization || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+  if (token) {
+    try {
+      const payload = jwt.verify(token, JWT_SECRET) as JwtPayload;
+      userRegistrations = db
+        .prepare('SELECT event_id FROM event_registrations WHERE user_id = ?')
+        .all(payload.id) as { event_id: number }[];
+    } catch {
+      // Invalid token - ignore
+    }
+  }
+
+  const userRegSet = new Set(userRegistrations.map((r) => r.event_id));
+
+  // Get attendees for each event
   const eventsWithCounts = events.map((e) => {
     const event = e as { id: number; title: string; description: string; date: string; max_attendees: number | null };
-    return { ...event, registered_count: map.get(event.id) || 0 };
+    const eventAttendees = db
+      .prepare(`SELECT er.id, u.name FROM event_registrations er JOIN users u ON u.id = er.user_id WHERE er.event_id = ? LIMIT 5`)
+      .all(e.id) as { id: number; name: string }[];
+
+    return {
+      ...event,
+      registered_count: map.get(event.id) || 0,
+      user_registered: userRegSet.has(event.id),
+      attendees: eventAttendees.map((a) => ({ id: a.id, name: a.name }))
+    };
   });
 
   res.json(eventsWithCounts);
@@ -626,6 +653,24 @@ app.post('/api/tables', authMiddleware, (req: AuthenticatedRequest, res: Respons
 
   res.json(row);
 });
+
+// Delete table (admin/moderator only)
+app.delete(
+  '/api/admin/tables/:id',
+  authMiddleware,
+  requireRole(['admin', 'moderator']),
+  (req: Request, res: Response) => {
+    const id = Number(req.params.id);
+    const info = db.prepare('DELETE FROM tables WHERE id = ?').run(id);
+
+    if (info.changes === 0) {
+      res.status(404).json({ error: 'Table not found' });
+      return;
+    }
+
+    res.json({ success: true });
+  }
+);
 
 app.post('/api/tables/:id/reservations', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
   const schema = z.object({

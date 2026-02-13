@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Avatar,
   Box,
@@ -10,18 +10,19 @@ import {
   Chip,
   LinearProgress,
   Stack,
-  TextField,
   Typography,
 } from '@mui/material'
-import { Event, EventAvailable, EventBusy, CalendarToday } from '@mui/icons-material'
+import { Event, EventAvailable, EventBusy, CalendarToday, Add } from '@mui/icons-material'
 import api from '../api/client.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { PageHeader } from '../components/ui/PageHeader.jsx'
 import { CardLoader } from '../components/feedback/CardLoader.jsx'
 import { EmptyState } from '../components/feedback/EmptyState.jsx'
+import { CreateEventModal } from '../components/modals/index.js'
 
 export default function EventsPage() {
   const { user } = useAuth()
+  const [isModalOpen, setIsModalOpen] = useState(false)
 
   useEffect(() => {
     document.title = 'События - Roll&Move'
@@ -47,16 +48,9 @@ export default function EventsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['events'] }),
   })
 
-  const handleCreate = (e) => {
-    e.preventDefault()
-    const f = new FormData(e.currentTarget)
-    createEvent.mutate({
-      title: f.get('title'),
-      description: f.get('description'),
-      date: f.get('date'),
-      max_attendees: Number(f.get('max_attendees') || 0) || undefined,
-    })
-    e.currentTarget.reset()
+  const handleCreate = (data) => {
+    createEvent.mutate(data)
+    setIsModalOpen(false)
   }
 
   const formatDate = (dateStr) => {
@@ -111,60 +105,34 @@ export default function EventsPage() {
 
   return (
     <Stack spacing={3}>
-      {/* Header with create form */}
+      {/* Header with create button */}
       <Card>
         <CardContent>
-          <Stack spacing={2}>
+          <Stack direction="row" alignItems="center" justifyContent="space-between">
             <PageHeader title="События" icon={<Event color="primary" />} />
-
             {user && (
-              <Box component="form" onSubmit={handleCreate}>
-                <Stack spacing={2}>
-                  <TextField
-                    name="title"
-                    label="Название"
-                    required
-                    fullWidth
-                    disabled={createEvent.isPending}
-                  />
-                  <TextField
-                    name="date"
-                    label="Дата/время"
-                    type="datetime-local"
-                    InputLabelProps={{ shrink: true }}
-                    required
-                    fullWidth
-                    disabled={createEvent.isPending}
-                  />
-                  <TextField
-                    name="max_attendees"
-                    label="Максимум участников"
-                    type="number"
-                    fullWidth
-                    disabled={createEvent.isPending}
-                  />
-                  <TextField
-                    name="description"
-                    label="Описание"
-                    fullWidth
-                    multiline
-                    minRows={2}
-                    disabled={createEvent.isPending}
-                  />
-                  <Button
-                    type="submit"
-                    variant="contained"
-                    startIcon={<Event />}
-                    disabled={createEvent.isPending}
-                  >
-                    Создать событие
-                  </Button>
-                </Stack>
-              </Box>
+              <Button
+                variant="contained"
+                startIcon={<Add />}
+                onClick={() => setIsModalOpen(true)}
+                disabled={createEvent.isPending}
+              >
+                Создать событие
+              </Button>
             )}
           </Stack>
         </CardContent>
       </Card>
+
+      {/* Create modal */}
+      {user && (
+        <CreateEventModal
+          open={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onSubmit={handleCreate}
+          isPending={createEvent.isPending}
+        />
+      )}
 
       {/* Events grid or empty state */}
       {events.length === 0 ? (
@@ -179,7 +147,7 @@ export default function EventsPage() {
                   <Button
                     variant="contained"
                     startIcon={<Event />}
-                    onClick={() => window.scrollTo(0, 0)}
+                    onClick={() => setIsModalOpen(true)}
                   >
                     Создать событие
                   </Button>
@@ -229,6 +197,34 @@ export default function EventsPage() {
                     </Typography>
                   )}
 
+                  {/* Attendees */}
+                  {ev.attendees && ev.attendees.length > 0 && (
+                    <Stack spacing={1} sx={{ mt: 2 }}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 600, mb: 1 }}>
+                        Участники:
+                      </Typography>
+                      <Stack direction="row" spacing={1} flexWrap="wrap">
+                        {ev.attendees.map((a) => (
+                          <Box
+                            key={a.id}
+                            sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}
+                          >
+                            <Avatar
+                              src={a.avatar || undefined}
+                              alt={a.name}
+                              sx={{ width: 24, height: 24, fontSize: 12 }}
+                            >
+                              {a.name.charAt(0).toUpperCase()}
+                            </Avatar>
+                            <Typography variant="body2" sx={{ fontSize: '0.875rem' }}>
+                              {a.name}
+                            </Typography>
+                          </Box>
+                        ))}
+                      </Stack>
+                    </Stack>
+                  )}
+
                   {/* Registration progress */}
                   {ev.max_attendees && (
                     <Stack spacing={1} sx={{ mt: 'auto' }}>
@@ -257,25 +253,29 @@ export default function EventsPage() {
 
                 {user && (
                   <CardActions sx={{ px: 2, pb: 2, gap: 1 }}>
-                    <Button
-                      fullWidth
-                      variant="contained"
-                      startIcon={<EventAvailable />}
-                      onClick={() => register.mutate(ev.id)}
-                      disabled={isFull || register.isPending}
-                      sx={{ borderRadius: 2 }}
-                    >
-                      Пойду
-                    </Button>
-                    <Button
-                      variant="outlined"
-                      startIcon={<EventBusy />}
-                      onClick={() => unregister.mutate(ev.id)}
-                      disabled={unregister.isPending}
-                      sx={{ borderRadius: 2 }}
-                    >
-                      Отмена
-                    </Button>
+                    {!ev.user_registered && (
+                      <Button
+                        fullWidth
+                        variant="contained"
+                        startIcon={<EventAvailable />}
+                        onClick={() => register.mutate(ev.id)}
+                        disabled={isFull || register.isPending}
+                        sx={{ borderRadius: 2 }}
+                      >
+                        Пойду
+                      </Button>
+                    )}
+                    {ev.user_registered && (
+                      <Button
+                        variant="outlined"
+                        startIcon={<EventBusy />}
+                        onClick={() => unregister.mutate(ev.id)}
+                        disabled={unregister.isPending}
+                        sx={{ borderRadius: 2 }}
+                      >
+                        Отмена
+                      </Button>
+                    )}
                   </CardActions>
                 )}
               </Card>

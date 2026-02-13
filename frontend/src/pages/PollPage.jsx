@@ -8,7 +8,6 @@ import {
   Chip,
   Divider,
   Stack,
-  TextField,
   Typography,
   LinearProgress,
 } from '@mui/material'
@@ -18,9 +17,11 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { PageHeader } from '../components/ui/PageHeader.jsx'
 import { EmptyState } from '../components/feedback/EmptyState.jsx'
 import { CardLoader } from '../components/feedback/CardLoader.jsx'
+import { CreatePollModal } from '../components/modals/index.js'
 
 export default function PollPage() {
   const { user } = useAuth()
+  const [isModalOpen, setIsModalOpen] = useState(false)
 
   useEffect(() => {
     document.title = 'Голосование - Roll&Move'
@@ -30,7 +31,6 @@ export default function PollPage() {
     queryKey: ['poll-active'],
     queryFn: async () => (await api.get('/polls/active')).data,
   })
-  const [options, setOptions] = useState(['', ''])
 
   const createPoll = useMutation({
     mutationFn: async (payload) => (await api.post('/polls', payload)).data,
@@ -49,61 +49,43 @@ export default function PollPage() {
     enabled: !!poll?.id,
   })
 
-  const handleCreate = (e) => {
-    e.preventDefault()
-    const f = new FormData(e.currentTarget)
-    const question = f.get('question')
-    const cleanOptions = options.map((o) => o.trim()).filter(Boolean)
-    if (cleanOptions.length >= 2) {
-      createPoll.mutate({ question, options: cleanOptions })
-      setOptions(['', ''])
-      e.currentTarget.reset()
-    }
+  const handleCreate = (data) => {
+    createPoll.mutate(data)
+    setIsModalOpen(false)
   }
 
   const totalVotes = results?.reduce((sum, r) => sum + r.votes, 0) || 0
 
   return (
     <Stack spacing={3}>
-      {/* Header with create form */}
+      {/* Header with create button */}
       <Card>
         <CardContent>
-          <Stack spacing={2}>
+          <Stack direction="row" alignItems="center" justifyContent="space-between">
             <PageHeader title="Голосование" icon={<PollIcon color="primary" />} />
-
             {user && (
-              <Box component="form" onSubmit={handleCreate}>
-                <Stack spacing={2}>
-                  <TextField name="question" label="Вопрос" required fullWidth />
-                  {options.map((opt, idx) => (
-                    <TextField
-                      key={idx}
-                      value={opt}
-                      onChange={(e) =>
-                        setOptions((prev) => prev.map((p, i) => (i === idx ? e.target.value : p)))
-                      }
-                      label={`Опция ${idx + 1}`}
-                      fullWidth
-                    />
-                  ))}
-                  <Button
-                    type="button"
-                    variant="outlined"
-                    startIcon={<Add />}
-                    onClick={() => setOptions((prev) => [...prev, ''])}
-                    sx={{ alignSelf: 'flex-start' }}
-                  >
-                    Добавить опцию
-                  </Button>
-                  <Button type="submit" variant="contained" startIcon={<HowToVote />}>
-                    Создать опрос
-                  </Button>
-                </Stack>
-              </Box>
+              <Button
+                variant="contained"
+                startIcon={<Add />}
+                onClick={() => setIsModalOpen(true)}
+                disabled={createPoll.isPending}
+              >
+                Создать опрос
+              </Button>
             )}
           </Stack>
         </CardContent>
       </Card>
+
+      {/* Create modal */}
+      {user && (
+        <CreatePollModal
+          open={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onSubmit={handleCreate}
+          isPending={createPoll.isPending}
+        />
+      )}
 
       {/* Active poll */}
       {isLoadingPoll ? (
@@ -210,7 +192,11 @@ export default function PollPage() {
               description="Будьте первым - создайте опрос!"
               action={
                 user && (
-                  <Button variant="contained" startIcon={<HowToVote />} onClick={() => window.scrollTo(0, 0)}>
+                  <Button
+                    variant="contained"
+                    startIcon={<HowToVote />}
+                    onClick={() => setIsModalOpen(true)}
+                  >
                     Создать опрос
                   </Button>
                 )

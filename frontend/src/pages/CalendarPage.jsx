@@ -6,8 +6,8 @@ import timeGridPlugin from '@fullcalendar/timegrid';
 import listPlugin from '@fullcalendar/list';
 import interactionPlugin from '@fullcalendar/interaction';
 import './CalendarPage.css';
-import { Box, Card, CardContent, Stack, Typography, ToggleButton, ToggleButtonGroup, Chip } from '@mui/material';
-import { CalendarToday, ViewWeek, ViewAgenda, Event as EventIcon } from '@mui/icons-material';
+import { Box, Card, CardContent, Stack, Typography, Chip, Dialog, DialogTitle, DialogContent, DialogActions, Button, Avatar, Divider, IconButton } from '@mui/material';
+import { CalendarToday, Event as EventIcon, People, Description, Close } from '@mui/icons-material';
 import api from '../api/client.js';
 import { useTheme } from '@mui/material/styles';
 
@@ -17,7 +17,8 @@ export default function CalendarPage() {
   useEffect(() => {
     document.title = 'Календарь - Roll&Move'
   }, []);
-  const [viewType, setViewType] = useState('dayGridMonth');
+  const [viewType] = useState('dayGridMonth');
+  const [selectedEvent, setSelectedEvent] = useState(null);
 
   const { data: events = [] } = useQuery({
     queryKey: ['events'],
@@ -43,14 +44,13 @@ export default function CalendarPage() {
   }));
 
   const handleEventClick = (info) => {
-    const props = info.event.extendedProps;
-    alert(`
-      ${info.event.title}
-
-      ${props.description || 'Без описания'}
-
-      Участников: ${props.registeredCount}${props.maxAttendees ? ` / ${props.maxAttendees}` : ''}
-    `);
+    setSelectedEvent({
+      title: info.event.title,
+      description: info.event.extendedProps.description,
+      maxAttendees: info.event.extendedProps.maxAttendees,
+      registeredCount: info.event.extendedProps.registeredCount,
+      start: info.event.start,
+    });
   };
 
   return (
@@ -59,30 +59,11 @@ export default function CalendarPage() {
       <Card>
         <CardContent>
           <Stack spacing={2}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <CalendarToday color="primary" />
-                <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                  Календарь событий
-                </Typography>
-              </Box>
-
-              <ToggleButtonGroup
-                value={viewType}
-                exclusive
-                onChange={(_, newValue) => newValue && setViewType(newValue)}
-                size="small"
-              >
-                <ToggleButton value="dayGridMonth" aria-label="месяц">
-                  <CalendarToday sx={{ mr: 0.5 }} /> Месяц
-                </ToggleButton>
-                <ToggleButton value="timeGridWeek" aria-label="неделя">
-                  <ViewWeek sx={{ mr: 0.5 }} /> Неделя
-                </ToggleButton>
-                <ToggleButton value="listWeek" aria-label="список">
-                  <ViewAgenda sx={{ mr: 0.5 }} /> Список
-                </ToggleButton>
-              </ToggleButtonGroup>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <CalendarToday color="primary" />
+              <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                Календарь событий
+              </Typography>
             </Box>
 
             {/* Stats */}
@@ -112,10 +93,13 @@ export default function CalendarPage() {
 
       {/* Calendar */}
       <Card>
-        <CardContent sx={{ p: 0 }}>
+        <CardContent>
           <Box sx={{
             '& .fc': {
               fontFamily: theme.typography.fontFamily,
+            },
+            '& .fc-toolbar': {
+              mb: 2,
             },
             '& .fc-toolbar-title': {
               fontWeight: 700,
@@ -180,6 +164,200 @@ export default function CalendarPage() {
           </Box>
         </CardContent>
       </Card>
+
+      {/* Event Details Modal */}
+      <Dialog
+        open={!!selectedEvent}
+        onClose={() => setSelectedEvent(null)}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{
+          sx: {
+            borderRadius: 3,
+            overflow: 'hidden',
+          }
+        }}
+      >
+        {selectedEvent && (
+          <>
+            {/* Header with gradient */}
+            <Box
+              sx={{
+                background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.secondary.main} 100%)`,
+                p: 3,
+                color: 'white',
+                position: 'relative',
+              }}
+            >
+              <IconButton
+                onClick={() => setSelectedEvent(null)}
+                sx={{
+                  position: 'absolute',
+                  top: 8,
+                  right: 8,
+                  color: 'white',
+                  bgcolor: 'rgba(255,255,255,0.1)',
+                  '&:hover': {
+                    bgcolor: 'rgba(255,255,255,0.2)',
+                  },
+                }}
+              >
+                <Close />
+              </IconButton>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, pr: 4 }}>
+                <Avatar
+                  sx={{
+                    width: 56,
+                    height: 56,
+                    bgcolor: 'rgba(255,255,255,0.2)',
+                    backdropFilter: 'blur(10px)',
+                  }}
+                >
+                  <EventIcon sx={{ fontSize: 32 }} />
+                </Avatar>
+                <Box>
+                  <Typography variant="h5" sx={{ fontWeight: 700, mb: 0.5 }}>
+                    {selectedEvent.title}
+                  </Typography>
+                  <Typography variant="body2" sx={{ opacity: 0.9 }}>
+                    {selectedEvent.start ? new Date(selectedEvent.start).toLocaleDateString('ru-RU', {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    }) : ''}
+                  </Typography>
+                </Box>
+              </Box>
+            </Box>
+
+            <DialogContent sx={{ p: 0 }}>
+              {/* Description */}
+              {selectedEvent.description && (
+                <Box sx={{ p: 3, pb: 2 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5 }}>
+                    <Description color="action" fontSize="small" />
+                    <Typography variant="subtitle2" color="text.secondary" sx={{ fontWeight: 600 }}>
+                      Описание
+                    </Typography>
+                  </Box>
+                  <Typography variant="body1" sx={{ ml: 3.5, lineHeight: 1.6 }}>
+                    {selectedEvent.description}
+                  </Typography>
+                </Box>
+              )}
+
+              {selectedEvent.description && (
+                <Divider />
+              )}
+
+              {/* Attendees Info */}
+              <Box sx={{ p: 3 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+                  <People color="action" fontSize="small" />
+                  <Typography variant="subtitle2" color="text.secondary" sx={{ fontWeight: 600 }}>
+                    Участники
+                  </Typography>
+                </Box>
+
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, ml: 3.5 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Chip
+                      label={selectedEvent.registeredCount}
+                      size="small"
+                      sx={{
+                        bgcolor: theme.palette.primary.main,
+                        color: 'white',
+                        fontWeight: 700,
+                        fontSize: '1rem',
+                        height: 32,
+                        px: 1,
+                      }}
+                    />
+                    {selectedEvent.maxAttendees && (
+                      <>
+                        <Typography variant="h6" color="text.secondary">
+                          /
+                        </Typography>
+                        <Chip
+                          label={selectedEvent.maxAttendees}
+                          size="small"
+                          sx={{
+                            bgcolor: selectedEvent.registeredCount >= selectedEvent.maxAttendees
+                              ? theme.palette.error.main
+                              : 'rgba(255,255,255,0.1)',
+                            color: selectedEvent.registeredCount >= selectedEvent.maxAttendees
+                              ? 'white'
+                              : 'text.secondary',
+                            fontWeight: 700,
+                            fontSize: '1rem',
+                            height: 32,
+                            px: 1,
+                          }}
+                        />
+                      </>
+                    )}
+                  </Box>
+
+                  {/* Status chip */}
+                  <Chip
+                    label={
+                      selectedEvent.maxAttendees && selectedEvent.registeredCount >= selectedEvent.maxAttendees
+                        ? 'Мест нет'
+                        : selectedEvent.maxAttendees
+                          ? `${selectedEvent.maxAttendees - selectedEvent.registeredCount} мест(а)`
+                          : 'Без ограничений'
+                    }
+                    color={
+                      selectedEvent.maxAttendees && selectedEvent.registeredCount >= selectedEvent.maxAttendees
+                        ? 'error'
+                        : 'success'
+                    }
+                    size="small"
+                    variant="outlined"
+                  />
+                </Box>
+
+                {/* Progress bar */}
+                {selectedEvent.maxAttendees && (
+                  <Box sx={{ mt: 2, ml: 3.5 }}>
+                    <Box
+                      sx={{
+                        width: '100%',
+                        height: 8,
+                        bgcolor: 'rgba(0,0,0,0.08)',
+                        borderRadius: 4,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <Box
+                        sx={{
+                          width: `${(selectedEvent.registeredCount / selectedEvent.maxAttendees) * 100}%`,
+                          height: '100%',
+                          bgcolor: selectedEvent.registeredCount >= selectedEvent.maxAttendees
+                            ? theme.palette.error.main
+                            : theme.palette.primary.main,
+                          transition: 'width 0.3s ease',
+                        }}
+                      />
+                    </Box>
+                  </Box>
+                )}
+              </Box>
+            </DialogContent>
+
+            <DialogActions sx={{ p: 2, bgcolor: 'rgba(0,0,0,0.02)' }}>
+              <Button
+                onClick={() => setSelectedEvent(null)}
+                variant="contained"
+                sx={{ borderRadius: 2 }}
+              >
+                Закрыть
+              </Button>
+            </DialogActions>
+          </>
+        )}
+      </Dialog>
     </Stack>
   );
 }

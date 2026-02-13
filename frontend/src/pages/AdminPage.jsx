@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import AdminUsersTab from './admin/AdminUsersTab.jsx';
 import AdminContentTab from './admin/AdminContentTab.jsx';
 import AdminRegistrationsTab from './admin/AdminRegistrationsTab.jsx';
+import AdminTablesTab from './admin/AdminTablesTab.jsx';
 
 export default function AdminPage() {
   const { user } = useAuth();
@@ -26,10 +27,12 @@ export default function AdminPage() {
           <Tab label="Регистрации" />
           <Tab label="Пользователи" />
           <Tab label="Контент" />
+          <Tab label="Столы" />
         </Tabs>
         {tab === 0 && <AdminRegistrationsTab />}
         {tab === 1 && <AdminUsersTab isAdmin={user.role === 'admin'} />}
         {tab === 2 && <AdminContentTab />}
+        {tab === 3 && <AdminTablesTab />}
       </Paper>
     </Box>
   );

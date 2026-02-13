@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Box,
   Button,
@@ -18,9 +18,11 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { PageHeader } from '../components/ui/PageHeader.jsx'
 import { CardLoader } from '../components/feedback/CardLoader.jsx'
 import { EmptyState } from '../components/feedback/EmptyState.jsx'
+import { CreateTableModal } from '../components/modals/index.js'
 
 export default function TablesPage() {
   const { user } = useAuth()
+  const [isModalOpen, setIsModalOpen] = useState(false)
 
   useEffect(() => {
     document.title = 'Столы - Roll&Move'
@@ -42,11 +44,9 @@ export default function TablesPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['tables'] }),
   })
 
-  const handleCreate = (e) => {
-    e.preventDefault()
-    const f = new FormData(e.currentTarget)
-    createTable.mutate({ name: f.get('name'), capacity: Number(f.get('capacity')) })
-    e.currentTarget.reset()
+  const handleCreate = (data) => {
+    createTable.mutate(data)
+    setIsModalOpen(false)
   }
 
   const handleReserve = (e, id) => {
@@ -100,46 +100,34 @@ export default function TablesPage() {
 
   return (
     <Stack spacing={3}>
-      {/* Header with create form */}
+      {/* Header with create button */}
       <Card>
         <CardContent>
-          <Stack spacing={2}>
+          <Stack direction="row" alignItems="center" justifyContent="space-between">
             <PageHeader title="Столы" icon={<TableRestaurant color="primary" />} />
-
             {user && (
-              <Box component="form" onSubmit={handleCreate}>
-                <Stack spacing={2}>
-                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                    <TextField
-                      name="name"
-                      label="Название стола"
-                      required
-                      fullWidth
-                      disabled={createTable.isPending}
-                    />
-                    <TextField
-                      name="capacity"
-                      label="Вместимость"
-                      type="number"
-                      required
-                      fullWidth
-                      disabled={createTable.isPending}
-                    />
-                  </Stack>
-                  <Button
-                    type="submit"
-                    variant="contained"
-                    startIcon={<Add />}
-                    disabled={createTable.isPending}
-                  >
-                    Добавить стол
-                  </Button>
-                </Stack>
-              </Box>
+              <Button
+                variant="contained"
+                startIcon={<Add />}
+                onClick={() => setIsModalOpen(true)}
+                disabled={createTable.isPending}
+              >
+                Добавить стол
+              </Button>
             )}
           </Stack>
         </CardContent>
       </Card>
+
+      {/* Create modal */}
+      {user && (
+        <CreateTableModal
+          open={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onSubmit={handleCreate}
+          isPending={createTable.isPending}
+        />
+      )}
 
       {/* Tables grid or empty state */}
       {tables.length === 0 ? (
@@ -154,7 +142,7 @@ export default function TablesPage() {
                   <Button
                     variant="contained"
                     startIcon={<Add />}
-                    onClick={() => window.scrollTo(0, 0)}
+                    onClick={() => setIsModalOpen(true)}
                   >
                     Добавить стол
                   </Button>

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Box,
   Button,
@@ -8,20 +8,21 @@ import {
   Chip,
   Divider,
   Stack,
-  TextField,
   Typography,
   IconButton,
 } from '@mui/material'
-import { Delete, Announcement as AnnouncementIcon } from '@mui/icons-material'
+import { Delete, Add, Announcement as AnnouncementIcon } from '@mui/icons-material'
 import api from '../api/client.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { PageHeader } from '../components/ui/PageHeader.jsx'
 import { GradientCard } from '../components/ui/GradientCard.jsx'
 import { CardLoader } from '../components/feedback/CardLoader.jsx'
 import { EmptyState } from '../components/feedback/EmptyState.jsx'
+import { CreateAnnouncementModal } from '../components/modals/index.js'
 
 export default function AnnouncementsPage() {
   const { user } = useAuth()
+  const [isModalOpen, setIsModalOpen] = useState(false)
 
   useEffect(() => {
     document.title = 'Анонсы - Roll&Move'
@@ -43,14 +44,9 @@ export default function AnnouncementsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['announcements'] }),
   })
 
-  const handleSubmit = (e) => {
-    e.preventDefault()
-    const formData = new FormData(e.currentTarget)
-    addMutation.mutate({
-      title: formData.get('title'),
-      content: formData.get('content'),
-    })
-    e.currentTarget.reset()
+  const handleSubmit = ({ title, content }) => {
+    addMutation.mutate({ title, content })
+    setIsModalOpen(false)
   }
 
   if (isLoading) {
@@ -96,39 +92,34 @@ export default function AnnouncementsPage() {
 
   return (
     <Stack spacing={3}>
-      {/* Header with create form */}
+      {/* Header with create button */}
       <Card>
         <CardContent>
-          <Stack spacing={2}>
+          <Stack direction="row" alignItems="center" justifyContent="space-between">
             <PageHeader title="Анонсы" icon={<AnnouncementIcon color="primary" />} />
-
             {user && (
-              <Box component="form" onSubmit={handleSubmit}>
-                <Stack spacing={2}>
-                  <TextField name="title" label="Заголовок" required fullWidth disabled={addMutation.isPending} />
-                  <TextField
-                    name="content"
-                    label="Сообщение"
-                    required
-                    multiline
-                    minRows={3}
-                    fullWidth
-                    disabled={addMutation.isPending}
-                  />
-                  <Button
-                    type="submit"
-                    variant="contained"
-                    startIcon={<AnnouncementIcon />}
-                    disabled={addMutation.isPending}
-                  >
-                    Опубликовать
-                  </Button>
-                </Stack>
-              </Box>
+              <Button
+                variant="contained"
+                startIcon={<Add />}
+                onClick={() => setIsModalOpen(true)}
+                disabled={addMutation.isPending}
+              >
+                Создать анонс
+              </Button>
             )}
           </Stack>
         </CardContent>
       </Card>
+
+      {/* Create modal */}
+      {user && (
+        <CreateAnnouncementModal
+          open={isModalOpen}
+          onClose={() => setIsModalOpen(false)}
+          onSubmit={handleSubmit}
+          isPending={addMutation.isPending}
+        />
+      )}
 
       {/* Announcements list */}
       {announcements.length === 0 ? (
@@ -143,7 +134,7 @@ export default function AnnouncementsPage() {
                   <Button
                     variant="contained"
                     startIcon={<AnnouncementIcon />}
-                    onClick={() => window.scrollTo(0, 0)}
+                    onClick={() => setIsModalOpen(true)}
                   >
                     Создать анонс
                   </Button>

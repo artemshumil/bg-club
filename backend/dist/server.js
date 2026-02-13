@@ -462,6 +462,16 @@ app.post('/api/tables', authMiddleware, (req, res) => {
         .get(info.lastInsertRowid);
     res.json(row);
 });
+// Delete table (admin/moderator only)
+app.delete('/api/admin/tables/:id', authMiddleware, requireRole(['admin', 'moderator']), (req, res) => {
+    const id = Number(req.params.id);
+    const info = db.prepare('DELETE FROM tables WHERE id = ?').run(id);
+    if (info.changes === 0) {
+        res.status(404).json({ error: 'Table not found' });
+        return;
+    }
+    res.json({ success: true });
+});
 app.post('/api/tables/:id/reservations', authMiddleware, (req, res) => {
     const schema = z.object({
         start_time: z.string().min(1),
